@@ -1,12 +1,14 @@
 # kk
 
-`kk` is a small command-line utility for common package-manager and systemd tasks. Native package operations are supported through APT, DNF/YUM, and pacman on Linux.
+`kk` is a small command-line utility that bundles the package-manager, Flatpak, systemd, and host-inspection tasks you reach for most often. Native package operations are supported through APT, DNF/YUM, and pacman on Linux.
+
+Run `kk help` for a one-screen summary, or `kk <command> --help` for usage details.
 
 ## Requirements
 
 - Go 1.27 or newer to build from source.
 - APT (`apt` or `apt-get`) on Debian-family distributions, DNF/YUM on RPM-family distributions, or pacman on Arch-family Linux distributions.
-- Flatpak for Flathub installs.
+- Flatpak for the `flatpak-*` commands and Flathub installs.
 - Linux with systemd for service commands.
 - Administrative privileges where the selected system utility requires them. `kk` does not invoke `sudo` or elevate privileges automatically.
 
@@ -36,32 +38,112 @@ The installer builds `kk` and places it in `/usr/bin/` or `/usr/local/bin/` depe
 
 ## Commands
 
+### Package management
+
 ```text
-kk system
-kk -Sa <service> [service...]
-kk -Sr <service> [service...]
-kk -i <package> [package...]
-kk -s <package> [package...]
-kk -up
-kk -UP
-kk -r <package> [package...]
-kk -R <package> [package...]
-kk -fi <app-id> [app-id...]
+kk -i <package> [package...]        install packages
+kk -s <query> [query...]            search for packages
+kk -up                              refresh package data
+kk -UP                              upgrade installed packages
+kk -r <package> [package...]        remove packages
+kk -R <package> [package...]        remove packages and their configuration
+kk pkg-info <package> [package...]  show package details
+kk list                             list installed packages
+kk outdated                         list packages with available upgrades
+kk clean                            clean the package manager cache
+kk autoremove                       remove dependencies that are no longer needed
 ```
 
-- `system` prints the detected operating system, Linux distribution, and available package manager.
-- `-i` install one or more packages using the detected native package manager.
-- `-s` searches one or more packages using the detected native package manager.
-- `-up` refresh package data. On pacman systems this also upgrades installed packages, as Arch Linux does not support a safe standalone package-index refresh.
-- `-UP` upgrade installed packages. On pacman systems this performs a full system synchronization and upgrade.
-- `-r` remove packages.
-- `-R` remove packages and clean configuration/dependencies where the package manager supports it.
-- `-fi` installs application IDs from the Flathub remote. Flatpak must already be installed and configured with Flathub.
-- `-Sa` enables and starts systemd services immediately.
-- `-Sr` stops and disables systemd services. It does not delete unit files.
-- `update` pulls the latest project version and installs the updated binary to `/usr/local/bin/kk`.
+- `-i` installs one or more packages using the detected native package manager.
+- `-s` searches for packages matching one or more queries.
+- `-up` refreshes package data. On pacman systems this performs a full system synchronization and upgrade, as Arch Linux does not support a safe standalone package-index refresh.
+- `-UP` upgrades installed packages. On pacman systems this performs a full system synchronization and upgrade.
+- `-r` removes packages.
+- `-R` removes packages and cleans configuration/dependencies where the package manager supports it. DNF/YUM have no purge action and fall back to `remove`.
+- `pkg-info` shows the package description and metadata.
+- `list` prints the installed package set.
+- `outdated` prints packages that have a newer version available.
+- `clean` clears the package manager cache.
+- `autoremove` removes unused dependencies. On pacman systems `kk` queries orphaned packages (`pacman -Qdtq`) and removes them when any are found.
 
-Package operations use the available APT, DNF/YUM, or pacman executable. Administrative privileges may be required; `kk` does not invoke `sudo` or elevate privileges automatically. Review package names and system changes before running install, remove, purge, or upgrade commands.
+### Flathub
+
+```text
+kk -fi <app-id> [app-id...]         install applications from Flathub
+kk flatpak-list                     list installed Flatpak applications
+kk flatpak-remove <app-id> [...]    remove Flatpak applications
+kk flatpak-update [app-id...]       update Flatpak applications
+```
+
+- `-fi` installs application IDs from the Flathub remote. Flatpak must already be installed and configured with Flathub.
+- `flatpak-update` with no arguments updates every installed application; with application IDs it updates only those applications.
+
+### systemd services
+
+```text
+kk -Sa <service> [service...]          enable and start services
+kk -Sr <service> [service...]          stop and disable services
+kk services                            list running services
+kk services-status <service> [...]     show service status
+kk services-restart <service> [...]    restart services
+kk services-enable <service> [...]     enable services without starting them
+kk services-disable <service> [...]    disable services without stopping them
+kk services-logs <service>             show the last 50 journal lines for a service
+```
+
+- `-Sa` enables and starts services immediately.
+- `-Sr` stops and disables services. It does not delete unit files.
+- Service commands are available only on Linux and require systemd.
+
+### Host information
+
+```text
+kk system                          OS, distribution, kernel, and package manager
+kk info                            compact host report (host, kernel, uptime, load, memory, disk)
+kk memory                          memory usage
+kk disk                            root filesystem usage
+kk uptime                          uptime and load average
+kk ports                           listening TCP/UDP sockets
+```
+
+`kk info`, `kk memory`, `kk disk`, and `kk uptime` read `/proc`, so the values are available on Linux. On other platforms they report that the data is unavailable. `kk ports` parses `/proc/net/{tcp,tcp6,udp,udp6}` and lists listening sockets with their protocol, address, and port.
+
+### General
+
+```text
+kk history [-n <count>] [--all] [--clear]   show or clear command history
+kk config                                   show the config file location and contents
+kk completion <bash|zsh|fish>               print a shell completion script
+kk doctor                                   run environment checks
+kk update                                   update kk to the latest version
+kk version                                  show kk and Go versions
+kk help                                     show the command summary
+```
+
+- `kk history` prints the newest entries first. The default is 20 entries; `-n <count>` changes the limit and `--all` prints everything. `--clear` deletes the history file.
+- `kk completion` prints a script you can source from your shell configuration:
+
+  ```sh
+  # bash: add to ~/.bashrc
+  eval "$(kk completion bash)"
+  # zsh: add to ~/.zshrc
+  eval "$(kk completion zsh)"
+  # fish
+  kk completion fish | source
+  ```
+
+- `kk doctor` checks the operating system, package manager, systemd, sudo, Flatpak, the config file, internet access, and free disk space. Critical failures make the command exit with a non-zero status.
+- `kk update` downloads the project installer and runs it, replacing the installed binary.
+
+Short flags also have long aliases: `install`, `remove`, `purge`, `search`, `pkg-update`, `pkg-upgrade`, `service-add`, and `service-remove` map to `-i`, `-r`, `-R`, `-s`, `-up`, `-UP`, `-Sa`, and `-Sr`.
+
+## Exit codes
+
+| Code | Meaning |
+| ---- | ------- |
+| `0` | Success. |
+| `1` | The command failed, for example a missing package manager, invalid arguments, or a failed system utility. |
+| `2` | No command was given, or the command name is unknown. |
 
 ## Command history
 
@@ -78,6 +160,20 @@ max_size = 0
 - Set `path` to change the log file location. A path beginning with `~/` is resolved relative to your home directory; other relative paths are relative to the current working directory.
 - `max_size` is the maximum log size in bytes. `0` means unlimited. Set it to at least `128` to cap the file; when the cap is reached, old complete entries are removed so the newest history is retained. A command record longer than the cap is shortened.
 
+Inspect the history with `kk history`, check the active configuration with `kk config`, and delete recorded entries with `kk history --clear`.
+
+## Output
+
+Status lines use color when standard output is a terminal. Set `NO_COLOR=1` (or use `TERM=dumb`) to disable color; output is automatically uncolored when piped.
+
 ## Supported package managers
 
 The detector recognizes `apt-get`/`apt`, `dnf`/`yum`, and `pacman`. On Linux distributions using other package managers, and on macOS, Windows, and FreeBSD, `kk system` still reports the operating system but does not select a package manager; native package commands return an error. Flatpak and systemd service commands are separate from native package-manager support.
+
+## Development
+
+```sh
+go test ./...
+go vet ./...
+gofmt -l .
+```

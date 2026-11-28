@@ -5,11 +5,13 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"kk/systeminfo"
 )
 
 func validateNames(names []string, usage string) error {
 	if len(names) == 0 {
-		return fmt.Errorf("%s", usage)
+		return usageError("%s", usage)
 	}
 	for _, name := range names {
 		if strings.TrimSpace(name) == "" || strings.HasPrefix(name, "-") {
@@ -30,6 +32,8 @@ func runCommand(program string, args ...string) error {
 	return nil
 }
 
+// packageCommand builds the package manager invocation for an action. Package
+// names are appended only for actions that operate on named packages.
 func packageCommand(manager, action string, packages []string) (string, []string, error) {
 	program := manager
 	var args []string
@@ -47,6 +51,20 @@ func packageCommand(manager, action string, packages []string) (string, []string
 			args = []string{"update"}
 		case "upgrade": // -UP
 			args = []string{"upgrade", "-y"}
+		case "search":
+			program = "apt"
+			args = []string{"search"}
+		case "info":
+			program = "apt"
+			args = []string{"show"}
+		case "list":
+			args = []string{"list", "--installed"}
+		case "outdated":
+			args = []string{"list", "--upgradable"}
+		case "clean":
+			args = []string{"clean"}
+		case "autoremove":
+			args = []string{"autoremove", "-y"}
 		default:
 			return "", nil, fmt.Errorf("unsupported package action %q for %s", action, manager)
 		}
@@ -61,6 +79,18 @@ func packageCommand(manager, action string, packages []string) (string, []string
 			args = []string{"refresh"}
 		case "upgrade": // -UP
 			args = []string{"update", "-y"}
+		case "search":
+			args = []string{"search"}
+		case "info":
+			args = []string{"info"}
+		case "list":
+			args = []string{"list", "installed"}
+		case "outdated":
+			args = []string{"list", "upgrades"}
+		case "clean":
+			args = []string{"clean", "all"}
+		case "autoremove":
+			args = []string{"autoremove", "-y"}
 		default:
 			return "", nil, fmt.Errorf("unsupported package action %q for %s", action, manager)
 		}
@@ -72,10 +102,22 @@ func packageCommand(manager, action string, packages []string) (string, []string
 			args = []string{"-R", "--noconfirm"}
 		case "purge":
 			args = []string{"-Rns", "--noconfirm"}
-		case "update": // -up
-			args = []string{"-Sy"}
+		case "update": // -up: pacman has no safe standalone index refresh
+			args = []string{"-Syu", "--noconfirm"}
 		case "upgrade": // -UP
 			args = []string{"-Syu", "--noconfirm"}
+		case "search":
+			args = []string{"-Ss"}
+		case "info":
+			args = []string{"-Si"}
+		case "list":
+			args = []string{"-Q"}
+		case "outdated":
+			args = []string{"-Qu"}
+		case "clean":
+			args = []string{"-Sc", "--noconfirm"}
+		case "autoremove":
+			return "", nil, fmt.Errorf("pacman has no autoremove action: use \"kk -r\" for explicit packages")
 		default:
 			return "", nil, fmt.Errorf("unsupported package action %q for pacman", action)
 		}
@@ -83,10 +125,47 @@ func packageCommand(manager, action string, packages []string) (string, []string
 		return "", nil, fmt.Errorf("unsupported package manager %q", manager)
 	}
 
-	// Для apt update/refresh не нужны имена пакетов
-	if action == "update" && (manager == "apt-get" || manager == "apt" || manager == "dnf" || manager == "yum") {
+	if !actionUsesPackages(action) {
 		return program, args, nil
 	}
-
 	return program, append(args, packages...), nil
+}
+
+// actionUsesPackages reports whether an action accepts package names.
+func actionUsesPackages(action string) bool {
+	switch action {
+	case "install", "remove", "purge", "search", "info":
+		return true
+	default:
+		return false
+	}
+}
+
+// detectManager returns the detected native package manager or an error when
+// the system has none of the supported managers.
+func detectManager() (string, error) {
+	info, err := systeminfo.Detect()
+	if err != nil {
+		return "", fmt.Errorf("detect system: %w", err)
+	}
+	if info.PackageManager == "" {
+		return "", fmt.Errorf("no supported package manager found")
+	}
+	return info.PackageManager, nil
+}
+
+// runPackageAction runs a package-manager action that needs no package names.
+func runPackageAction(action, usage string, args []string) error {
+	if err := rejectArgs(args, usage); err != nil {
+		return err
+	}
+	manager, err := detectManager()
+	if err != nil {
+		return err
+	}
+	program, commandArgs, err := packageCommand(manager, action, nil)
+	if err != nil {
+		return err
+	}
+	return runCommand(program, commandArgs...)
 }

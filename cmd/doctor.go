@@ -2,39 +2,106 @@ package cmd
 
 import (
 	"fmt"
-	"kk/systeminfo"
+	"net"
 	"os/exec"
+	"runtime"
+	"time"
+
+	"kk/internal/config"
+	"kk/internal/sysinfo"
+	"kk/systeminfo"
 )
 
-func Doctor() {
-	fmt.Print("Checking the system...\n")
-
-	// systemd check
-	if _, err := exec.LookPath("systemctl"); err != nil {
-		fmt.Println("[WARN] systemD is not found!")
-	} else {
-		fmt.Println("[OK] systemD is found")
+// Doctor runs environment checks and reports each result. It returns an error
+// when a critical check fails.
+func Doctor(args []string) error {
+	if err := rejectArgs(args, "usage: kk doctor"); err != nil {
+		return err
 	}
 
-	// pkg manager check
-	info, err := systeminfo.Detect()
-	if err != nil || info.PackageManager == "" {
-		fmt.Println("[FAIL] Package Manager is not found!")
-	} else {
-		fmt.Printf("[OK] Package Manager: %s\n", info.PackageManager)
+	type check struct {
+		name     string
+		critical bool
+		run      func() (bool, string)
+	}
+	checks := []check{
+		{"Operating system", true, func() (bool, string) {
+			if runtime.GOOS == "linux" {
+				return true, "Linux"
+			}
+			return false, runtime.GOOS + " (only Linux is fully supported)"
+		}},
+		{"Package manager", true, func() (bool, string) {
+			info, err := systeminfo.Detect()
+			if err != nil {
+				return false, err.Error()
+			}
+			if info.PackageManager == "" {
+				return false, "none of apt, dnf/yum, or pacman was found"
+			}
+			return true, info.PackageManager
+		}},
+		{"systemd", false, checkProgram("systemctl", "systemctl not found")},
+		{"sudo", false, checkProgram("sudo", "sudo not found")},
+		{"flatpak", false, checkProgram("flatpak", "flatpak not found (optional)")},
+		{"Config file", true, func() (bool, string) {
+			if _, err := config.Load(); err != nil {
+				return false, err.Error()
+			}
+			path, err := config.ConfigPath()
+			if err != nil {
+				return false, err.Error()
+			}
+			return true, path
+		}},
+		{"Internet access", false, func() (bool, string) {
+			conn, err := net.DialTimeout("tcp", "1.1.1.1:53", 2*time.Second)
+			if err != nil {
+				return false, "no connection to 1.1.1.1:53"
+			}
+			conn.Close()
+			return true, "reachable"
+		}},
+		{"Free disk space", false, func() (bool, string) {
+			stats, err := sysinfo.Collect()
+			if err != nil {
+				return false, err.Error()
+			}
+			disk := stats.RootDisk
+			if disk.Total == 0 {
+				return true, "not available on this platform"
+			}
+			free := percent(disk.Free, disk.Total)
+			return free >= 5, fmt.Sprintf("%.0f%% free on /", free)
+		}},
 	}
 
-	// sudo check
-	if _, err := exec.LookPath("sudo"); err != nil {
-		fmt.Println("[FAIL] Sudo is not found!")
-	} else {
-		fmt.Println("[OK] Sudo is found")
+	failed := 0
+	for _, c := range checks {
+		ok, detail := c.run()
+		switch {
+		case ok:
+			Success("%s: %s", c.name, detail)
+		case c.critical:
+			failed++
+			Error("%s: %s", c.name, detail)
+		default:
+			Warning("%s: %s", c.name, detail)
+		}
 	}
 
-	// internet check
-	if err := exec.Command("ping", "-c", "1", "archlinux.org").Run(); err != nil {
-		fmt.Print("[WARN] No internet (or ping is blocked)")
-	} else {
-		fmt.Println("[OK] Internet is working")
+	if failed > 0 {
+		return fmt.Errorf("%d critical check(s) failed", failed)
+	}
+	return nil
+}
+
+// checkProgram reports whether a program is available on PATH.
+func checkProgram(program, missing string) func() (bool, string) {
+	return func() (bool, string) {
+		if _, err := exec.LookPath(program); err != nil {
+			return false, missing
+		}
+		return true, "found"
 	}
 }

@@ -10,11 +10,53 @@ import (
 	"unicode/utf8"
 )
 
-type entry struct {
+// Entry is a single recorded command invocation.
+type Entry struct {
 	Timestamp string `json:"timestamp"`
 	Command   string `json:"command"`
 	Status    string `json:"status"`
 	Error     string `json:"error,omitempty"`
+}
+
+// entry is kept as an alias so existing internal code and tests stay unchanged.
+type entry = Entry
+
+// Read returns up to limit entries from the newest to the oldest. A limit of
+// zero or less returns every entry. Missing files are reported as empty.
+func Read(path string, limit int) ([]Entry, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read history file %q: %w", path, err)
+	}
+
+	lines := bytes.Split(bytes.TrimSpace(data), []byte("\n"))
+	entries := make([]Entry, 0, len(lines))
+	for i := len(lines) - 1; i >= 0; i-- {
+		line := bytes.TrimSpace(lines[i])
+		if len(line) == 0 {
+			continue
+		}
+		var record Entry
+		if err := json.Unmarshal(line, &record); err != nil {
+			continue
+		}
+		entries = append(entries, record)
+		if limit > 0 && len(entries) >= limit {
+			break
+		}
+	}
+	return entries, nil
+}
+
+// Clear removes the history file. A missing file is not an error.
+func Clear(path string) error {
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("clear history file %q: %w", path, err)
+	}
+	return nil
 }
 
 func Append(path string, maxSize int64, command string, commandErr error) error {

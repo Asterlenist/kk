@@ -14,8 +14,8 @@ func TestRunLogsCommandAndCreatesConfig(t *testing.T) {
 	os.Args = []string{"kk", "pkg-inst"}
 	defer func() { os.Args = previousArgs }()
 
-	if got := run(); got != 1 {
-		t.Fatalf("run() = %d, want 1", got)
+	if got := run(); got != 2 {
+		t.Fatalf("run() = %d, want 2", got)
 	}
 	logPath := filepath.Join(home, ".local", "share", "kk", "history.log")
 	data, err := os.ReadFile(logPath)
@@ -60,4 +60,56 @@ func TestRunDoesNotLogWhenDisabled(t *testing.T) {
 type historyEntry struct {
 	Command string `json:"command"`
 	Status  string `json:"status"`
+}
+
+func TestRunVersion(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	previousArgs := os.Args
+	os.Args = []string{"kk", "version"}
+	defer func() { os.Args = previousArgs }()
+
+	if got := run(); got != 0 {
+		t.Fatalf("run() = %d, want 0", got)
+	}
+}
+
+func TestRunUnknownCommand(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	previousArgs := os.Args
+	os.Args = []string{"kk", "definitely-not-a-command"}
+	defer func() { os.Args = previousArgs }()
+
+	if got := run(); got != 2 {
+		t.Fatalf("run() = %d, want 2", got)
+	}
+}
+
+func TestRunHistoryShowsEntries(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	previousArgs := os.Args
+	defer func() { os.Args = previousArgs }()
+
+	os.Args = []string{"kk", "version"}
+	if got := run(); got != 0 {
+		t.Fatalf("run() = %d, want 0", got)
+	}
+	os.Args = []string{"kk", "history", "-n", "1"}
+	if got := run(); got != 0 {
+		t.Fatalf("run() = %d, want 0", got)
+	}
+}
+
+func TestRunHistoryRejectsBadLimit(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	previousArgs := os.Args
+	os.Args = []string{"kk", "history", "-n", "zero"}
+	defer func() { os.Args = previousArgs }()
+
+	if got := run(); got != 2 {
+		t.Fatalf("run() = %d, want 2", got)
+	}
 }
