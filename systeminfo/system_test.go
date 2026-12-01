@@ -62,6 +62,18 @@ func TestDetectPackageManagerSupportsPacmanOnArchFamily(t *testing.T) {
 	}
 }
 
+func TestDetectPackageManagerSupportsXbpsOnVoid(t *testing.T) {
+	got := detectPackageManager("linux", []string{"void"}, func(name string) (string, error) {
+		if name == "xbps-install" {
+			return "/usr/bin/xbps-install", nil
+		}
+		return "", errors.New("not found")
+	})
+	if got != "xbps-install" {
+		t.Fatalf("detectPackageManager(void) = %q, want xbps-install", got)
+	}
+}
+
 func TestDetectPackageManagerIgnoresUnsupportedManagersOnOtherOSes(t *testing.T) {
 	available := map[string]bool{
 		"brew":   true,

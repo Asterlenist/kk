@@ -1,15 +1,15 @@
 # kk
 
-`kk` is a small command-line utility that bundles the package-manager, Flatpak, systemd, and host-inspection tasks you reach for most often. Native package operations are supported through APT, DNF/YUM, and pacman on Linux.
+`kk` is a small command-line utility that bundles the package-manager, Flatpak, systemd/runit, and host-inspection tasks you reach for most often. Native package operations are supported through APT, DNF/YUM, pacman, and XBPS (Void Linux) on Linux.
 
 Run `kk help` for a one-screen summary, or `kk <command> --help` for usage details.
 
 ## Requirements
 
 - Go 1.27 or newer to build from source.
-- APT (`apt` or `apt-get`) on Debian-family distributions, DNF/YUM on RPM-family distributions, or pacman on Arch-family Linux distributions.
+- APT (`apt` or `apt-get`) on Debian-family distributions, DNF/YUM on RPM-family distributions, pacman on Arch-family distributions, or XBPS (`xbps-install`) on Void Linux.
 - Flatpak for the `flatpak-*` commands and Flathub installs.
-- Linux with systemd for service commands.
+- Linux with systemd, or runit (Void Linux) for service commands.
 - Administrative privileges where the selected system utility requires them. `kk` does not invoke `sudo` or elevate privileges automatically.
 
 ## Build
@@ -64,7 +64,7 @@ kk autoremove                       remove dependencies that are no longer neede
 - `list` prints the installed package set.
 - `outdated` prints packages that have a newer version available.
 - `clean` clears the package manager cache.
-- `autoremove` removes unused dependencies. On pacman systems `kk` queries orphaned packages (`pacman -Qdtq`) and removes them when any are found.
+- `autoremove` removes unused dependencies. On pacman systems `kk` queries orphaned packages (`pacman -Qdtq`) and removes them when any are found. On Void Linux `kk` runs `xbps-remove -o`.
 
 ### Flathub
 
@@ -78,7 +78,7 @@ kk flatpak-update [app-id...]       update Flatpak applications
 - `-fi` installs application IDs from the Flathub remote. Flatpak must already be installed and configured with Flathub.
 - `flatpak-update` with no arguments updates every installed application; with application IDs it updates only those applications.
 
-### systemd services
+### Services (systemd and runit)
 
 ```text
 kk -Sa <service> [service...]          enable and start services
@@ -88,12 +88,14 @@ kk services-status <service> [...]     show service status
 kk services-restart <service> [...]    restart services
 kk services-enable <service> [...]     enable services without starting them
 kk services-disable <service> [...]    disable services without stopping them
-kk services-logs <service>             show the last 50 journal lines for a service
+kk services-logs <service>             show the last 50 log lines for a service
 ```
 
 - `-Sa` enables and starts services immediately.
 - `-Sr` stops and disables services. It does not delete unit files.
-- Service commands are available only on Linux and require systemd.
+- Service commands are available only on Linux and use systemd or runit, whichever `kk` detects (runit when `sv` and `runsvdir` are present).
+- With systemd, `enable`/`disable` map to `systemctl enable`/`disable`, and `services-logs` reads `journalctl`.
+- With runit (Void Linux), `enable`/`disable` link or unlink the service in `/var/service` (sources are looked up in `/etc/sv`), `start`/`stop`/`restart`/`status` map to `sv`, and `services-logs` reads the runsv log under `/var/sv/<service>/current` or `/var/log/<service>/current`.
 
 ### Host information
 
@@ -132,7 +134,7 @@ kk help                                     show the command summary
   kk completion fish | source
   ```
 
-- `kk doctor` checks the operating system, package manager, systemd, sudo, Flatpak, the config file, internet access, and free disk space. Critical failures make the command exit with a non-zero status.
+- `kk doctor` checks the operating system, package manager, init system (systemd or runit), sudo, Flatpak, the config file, internet access, and free disk space. Critical failures make the command exit with a non-zero status.
 - `kk update` downloads the project installer and runs it, replacing the installed binary.
 
 Short flags also have long aliases: `install`, `remove`, `purge`, `search`, `pkg-update`, `pkg-upgrade`, `service-add`, and `service-remove` map to `-i`, `-r`, `-R`, `-s`, `-up`, `-UP`, `-Sa`, and `-Sr`.
@@ -168,7 +170,7 @@ Status lines use color when standard output is a terminal. Set `NO_COLOR=1` (or 
 
 ## Supported package managers
 
-The detector recognizes `apt-get`/`apt`, `dnf`/`yum`, and `pacman`. On Linux distributions using other package managers, and on macOS, Windows, and FreeBSD, `kk system` still reports the operating system but does not select a package manager; native package commands return an error. Flatpak and systemd service commands are separate from native package-manager support.
+The detector recognizes `apt-get`/`apt`, `dnf`/`yum`, `pacman`, and `xbps-install` (Void Linux; `xbps-query` and `xbps-remove` are used for the remaining actions). On Linux distributions using other package managers, and on macOS, Windows, and FreeBSD, `kk system` still reports the operating system but does not select a package manager; native package commands return an error. Flatpak and service commands are separate from native package-manager support.
 
 ## Development
 

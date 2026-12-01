@@ -121,6 +121,39 @@ func packageCommand(manager, action string, packages []string) (string, []string
 		default:
 			return "", nil, fmt.Errorf("unsupported package action %q for pacman", action)
 		}
+	case "xbps-install":
+		switch action {
+		case "install":
+			args = []string{"-y"}
+		case "remove":
+			args = []string{"-r", "-y"}
+		case "purge":
+			args = []string{"-R", "-y"}
+		case "update":
+			args = []string{"-S"}
+		case "upgrade":
+			args = []string{"-Su", "-y"}
+		case "search":
+			program = "xbps-query"
+			args = []string{"-Rs"}
+		case "info":
+			program = "xbps-query"
+			args = []string{"-R"}
+		case "list":
+			program = "xbps-query"
+			args = []string{"-l"}
+		case "outdated":
+			program = "xbps-install"
+			args = []string{"-un"}
+		case "clean":
+			program = "xbps-remove"
+			args = []string{"-O"}
+		case "autoremove":
+			program = "xbps-remove"
+			args = []string{"-o", "-y"}
+		default:
+			return "", nil, fmt.Errorf("unsupported package action %q for xbps-install", action)
+		}
 	default:
 		return "", nil, fmt.Errorf("unsupported package manager %q", manager)
 	}

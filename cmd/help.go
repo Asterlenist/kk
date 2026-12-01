@@ -35,9 +35,9 @@ var commands = []commandHelp{
 	{"Flathub", "flatpak-remove", "kk flatpak-remove <app-id> [app-id...]", "Removes Flatpak applications"},
 	{"Flathub", "flatpak-update", "kk flatpak-update [app-id...]", "Updates Flatpak applications"},
 
-	{"System management", "-Sa", "kk -Sa <service> [service...]", "Enables and starts systemd services"},
-	{"System management", "-Sr", "kk -Sr <service> [service...]", "Disables and stops systemd services"},
-	{"System management", "services", "kk services", "Shows active systemd services"},
+	{"System management", "-Sa", "kk -Sa <service> [service...]", "Enables and starts services (systemd or runit)"},
+	{"System management", "-Sr", "kk -Sr <service> [service...]", "Disables and stops services (systemd or runit)"},
+	{"System management", "services", "kk services", "Shows active services"},
 	{"System management", "services-status", "kk services-status <service> [service...]", "Shows the status of services"},
 	{"System management", "services-restart", "kk services-restart <service> [service...]", "Restarts services"},
 	{"System management", "services-enable", "kk services-enable <service> [service...]", "Enables services without starting them"},
@@ -110,15 +110,15 @@ var commandNotes = map[string]string{
 	"-UP":            "On pacman systems this performs a full system synchronization and upgrade.",
 	"-R":             "DNF/YUM have no purge action and fall back to remove.",
 	"autoremove":     "On pacman systems kk removes orphaned dependencies reported by \"pacman -Qdtq\".",
-	"-Sa":            "Requires systemd. Enables and starts the services immediately.",
-	"-Sr":            "Requires systemd. Stops and disables the services but keeps their unit files.",
-	"services-logs":  "Prints the last 50 journal entries for the service.",
+	"-Sa":            "Requires systemd or runit (Void Linux). Enables and starts the services immediately.",
+	"-Sr":            "Requires systemd or runit (Void Linux). Stops and disables the services but keeps their files.",
+	"services-logs":  "Prints the last 50 journal (systemd) or runsv log (runit) lines for the service.",
 	"history":        "Prints the newest entries first. --clear deletes the history file.",
 	"completion":     "Prints a script for bash, zsh, or fish. Source it from your shell configuration.",
 	"doctor":         "Critical failures make the command exit with a non-zero status.",
 	"update":         "Downloads the project installer and runs it to replace the installed binary.",
 	"flatpak-update": "With no arguments every installed application is updated.",
-	"pkg-info":       "Uses \"apt show\", \"dnf info\", or \"pacman -Si\".",
+	"pkg-info":       "Uses \"apt show\", \"dnf info\", \"pacman -Si\", or \"xbps-query -R\".",
 }
 
 // VersionInfo returns the version summary printed by "kk version".

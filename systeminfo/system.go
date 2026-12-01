@@ -122,6 +122,8 @@ func detectPackageManager(goos string, ids []string, lookPath func(string) (stri
 			preferences = append(preferences, "dnf", "yum")
 		case "arch", "manjaro", "endeavouros", "artix", "garuda":
 			preferences = append(preferences, "pacman")
+		case "void":
+			preferences = append(preferences, "xbps-install")
 		}
 	}
 

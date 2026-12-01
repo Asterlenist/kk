@@ -38,6 +38,17 @@ func TestPackageCommand(t *testing.T) {
 		{"pacman", "list", "pacman", []string{"-Q"}},
 		{"pacman", "outdated", "pacman", []string{"-Qu"}},
 		{"pacman", "clean", "pacman", []string{"-Sc", "--noconfirm"}},
+		{"xbps-install", "install", "xbps-install", []string{"-y", "curl"}},
+		{"xbps-install", "remove", "xbps-install", []string{"-r", "-y", "curl"}},
+		{"xbps-install", "purge", "xbps-install", []string{"-R", "-y", "curl"}},
+		{"xbps-install", "update", "xbps-install", []string{"-S"}},
+		{"xbps-install", "upgrade", "xbps-install", []string{"-Su", "-y"}},
+		{"xbps-install", "search", "xbps-query", []string{"-Rs", "curl"}},
+		{"xbps-install", "info", "xbps-query", []string{"-R", "curl"}},
+		{"xbps-install", "list", "xbps-query", []string{"-l"}},
+		{"xbps-install", "outdated", "xbps-install", []string{"-un"}},
+		{"xbps-install", "clean", "xbps-remove", []string{"-O"}},
+		{"xbps-install", "autoremove", "xbps-remove", []string{"-o", "-y"}},
 	}
 
 	for _, test := range tests {
@@ -56,7 +67,7 @@ func TestPackageCommand(t *testing.T) {
 }
 
 func TestPackageCommandRejectsUnsupportedInput(t *testing.T) {
-	for _, manager := range []string{"zypper", "apk", "emerge", "xbps-install", "brew", "winget", "choco", "scoop", "pkg"} {
+	for _, manager := range []string{"zypper", "apk", "emerge", "brew", "winget", "choco", "scoop", "pkg"} {
 		if _, _, err := packageCommand(manager, "install", []string{"curl"}); err == nil {
 			t.Errorf("packageCommand(%q) unexpectedly succeeded", manager)
 		}

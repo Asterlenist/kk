@@ -37,11 +37,19 @@ func Doctor(args []string) error {
 				return false, err.Error()
 			}
 			if info.PackageManager == "" {
-				return false, "none of apt, dnf/yum, or pacman was found"
+				return false, "none of apt, dnf/yum, pacman, or xbps was found"
 			}
 			return true, info.PackageManager
 		}},
-		{"systemd", false, checkProgram("systemctl", "systemctl not found")},
+		{"Init system", false, func() (bool, string) {
+			if detectInit() == initRunit {
+				if _, err := exec.LookPath("runsvdir"); err != nil {
+					return false, "runit detected but runsvdir not found"
+				}
+				return true, "runit"
+			}
+			return checkProgram("systemctl", "systemctl not found")()
+		}},
 		{"sudo", false, checkProgram("sudo", "sudo not found")},
 		{"flatpak", false, checkProgram("flatpak", "flatpak not found (optional)")},
 		{"Config file", true, func() (bool, string) {
