@@ -36,6 +36,18 @@ curl -fsSL https://raw.githubusercontent.com/Asterlenist/kk/main/install.py | su
 
 The installer builds `kk` and places it in `/usr/bin/` or `/usr/local/bin/` depending on the script implementation. Piping a downloaded script to `sudo python3` runs that script with administrative privileges; only use this command if you trust the source.
 
+### Arch Linux (makepkg)
+
+The repository ships a `PKGBUILD` that builds the package from the upstream git repository:
+
+```sh
+git clone https://github.com/Asterlenist/kk.git
+cd kk
+makepkg -si
+```
+
+This installs `kk` to `/usr/bin/kk` together with bash, zsh, and fish completions under `/usr/share`. The package is named `kk-git`, provides `kk`, and is tracked by pacman, so it can be removed with `sudo pacman -Rns kk-git`.
+
 ## Uninstall
 
 Remove the installed binary:

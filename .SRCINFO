@@ -1,0 +1,17 @@
+pkgbase = kk-git
+	pkgdesc = Small command-line utility bundling package manager, Flatpak, service and host-inspection tasks
+	pkgver = 0.3.0
+	pkgrel = 1
+	url = https://github.com/Asterlenist/kk
+	arch = any
+	license = GPL-3.0-or-later
+	makedepends = git
+	makedepends = go
+	provides = kk
+	conflicts = kk
+	options = !strip
+	options = !debug
+	source = kk-git::git+https://github.com/Asterlenist/kk.git
+	sha256sums = SKIP
+
+pkgname = kk-git
