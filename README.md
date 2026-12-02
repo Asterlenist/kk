@@ -36,6 +36,32 @@ curl -fsSL https://raw.githubusercontent.com/Asterlenist/kk/main/install.py | su
 
 The installer builds `kk` and places it in `/usr/bin/` or `/usr/local/bin/` depending on the script implementation. Piping a downloaded script to `sudo python3` runs that script with administrative privileges; only use this command if you trust the source.
 
+## Uninstall
+
+Remove the installed binary:
+
+```sh
+sudo rm -f /usr/bin/kk /usr/local/bin/kk
+```
+
+Or use the project uninstaller script:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Asterlenist/kk/main/uninstall.py | sudo python3
+```
+
+The uninstaller removes `kk` from `/usr/bin/` and `/usr/local/bin/`. Configuration (`~/.config/kk/`) and command history (`~/.local/share/kk/`) are kept unless you ask to remove them. Options:
+
+```sh
+# Do not ask for confirmation.
+curl -fsSL https://raw.githubusercontent.com/Asterlenist/kk/main/uninstall.py | sudo python3 - -y
+
+# Also remove the config and history directories.
+curl -fsSL https://raw.githubusercontent.com/Asterlenist/kk/main/uninstall.py | sudo python3 - --purge
+```
+
+When run with `sudo`, the uninstaller looks for config and history in the invoking user's home directory (`$SUDO_USER`), not in `/root`.
+
 ## Commands
 
 ### Package management
